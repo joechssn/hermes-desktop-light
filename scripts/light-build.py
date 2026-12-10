@@ -16,6 +16,8 @@ import zipfile
 UPSTREAM = 'https://github.com/NousResearch/hermes-agent'
 TAG = re.compile(r'v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)', re.ASCII)
 COMMIT = re.compile(r'[a-f0-9]{40}')
+CLAIM = re.compile(r'rc\.[1-9]\d*-v\d+\.\d+\.\d+', re.ASCII)
+KNOWN_CLAIMS = {'v1.0.0': ('rc.3-v1.0.0', '6d0397d3560ba4e56b6e2342b20f2f38421b4dc8')}
 GIB = 1024 ** 3
 
 
@@ -28,19 +30,43 @@ def require(condition, message):
         raise RuntimeError(message)
 
 
+def find_claim(refs, tag, sha):
+    prefix = 'refs/tags/'
+    matches = []
+    for ref, obj in refs.items():
+        name = ref.removeprefix(prefix)
+        if CLAIM.fullmatch(name) and name.endswith('-' + tag) and refs.get(ref + '^{}') == sha:
+            matches.append((name, obj))
+    known = KNOWN_CLAIMS.get(tag)
+    if known:
+        require(known in matches, 'Known stable claim object or its peeled commit does not match upstream')
+        return known
+    require(len(matches) == 1, 'Stable release claim absent or ambiguous; verify upstream’s published claim before building')
+    return matches[0]
+
+
 def build(src, tag, sha):
     require(platform.system() == 'Windows' and platform.machine().upper() in {'AMD64', 'X86_64'}, 'Windows x64 required')
     require(not src.exists(), 'Use a new short build path')
     stats = shutil.disk_usage(src.parent)
     print(f'build_volume_free_bytes={stats.free}', flush=True)
     require(stats.free >= 12 * GIB, 'Need 12 GiB of free build volume')
-    refs = capture(['git', 'ls-remote', '--exit-code', UPSTREAM + '.git', f'refs/tags/{tag}', f'refs/tags/{tag}^{{}}'])
+    known = KNOWN_CLAIMS.get(tag)
+    claim_pattern = known[0] if known else f'rc.*-{tag}'
+    refs = capture(['git', 'ls-remote', '--exit-code', UPSTREAM + '.git', f'refs/tags/{tag}', f'refs/tags/{tag}^{{}}', f'refs/tags/{claim_pattern}', f'refs/tags/{claim_pattern}^{{}}'])
     found = dict((ref, commit) for commit, ref in (row.split() for row in refs.splitlines()))
     require(found.get(f'refs/tags/{tag}^{{}}', found.get(f'refs/tags/{tag}')) == sha, 'Official stable tag does not resolve to provided commit')
+    claim, claim_sha = find_claim(found, tag, sha)
     subprocess.run(['git', 'clone', '--depth', '1', '--branch', tag, '--single-branch', '--config', 'core.longpaths=true', UPSTREAM + '.git', str(src)], check=True)
     require(capture(['git', 'rev-parse', 'HEAD'], src) == sha, 'Checkout identity mismatch')
     require(not capture(['git', 'status', '--porcelain'], src), 'Checkout not clean')
-    subprocess.run([sys.executable, 'scripts/bundles/desktop.py', f'--tag={tag}', '--variant', 'light'], cwd=src, check=True)
+    claim_ref = f'refs/tags/{claim}'
+    subprocess.run(['git', 'fetch', '--no-tags', '--depth', '1', 'origin', f'{claim_ref}:{claim_ref}'], cwd=src, check=True)
+    require(capture(['git', 'rev-parse', claim_ref], src) == claim_sha and
+            capture(['git', 'rev-parse', claim_ref + '^{commit}'], src) == sha, 'Fetched stable claim did not match admitted refs')
+    print(f'upstream_stable_claim={claim} object={claim_sha}', flush=True)
+    env = dict(os.environ, RELEASE_CLAIM_TAG=claim, RELEASE_CLAIM_OBJECT=claim_sha)
+    subprocess.run([sys.executable, 'scripts/bundles/desktop.py', f'--tag={tag}', '--variant', 'light'], cwd=src, check=True, env=env)
     require(capture(['git', 'rev-parse', 'HEAD'], src) == sha, 'Checkout identity changed')
     require(not capture(['git', 'status', '--porcelain', '-uno'], src), 'Tracked upstream files changed')
 
