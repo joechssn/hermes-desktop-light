@@ -1,0 +1,45 @@
+Hermes Desktop Light — portable Windows x64
+
+Independent build from the official upstream Light target. This ZIP and its
+Hermes Light.exe are unsigned. The ZIP needs no installer, local Agent,
+Python, Node.js, PowerShell script, administrator privileges, or service.
+Follow your organization's application policy; if blocked, stop and ask IT.
+Do not remove Windows security metadata or bypass security controls.
+
+1. Download the ZIP, matching .sha256 file, and build-manifest.json from the
+   same release. Check the release version and upstream SHA in the manifest.
+2. In Command Prompt, run: certutil -hashfile "PATH-TO-ZIP" SHA256
+   Compare the full printed digest to the .sha256 file. Do not run a mismatch.
+3. Extract the whole ZIP to its own versioned directory. Keep your existing
+   installation and its user data. Launch "Hermes Light.exe" from the new
+   directory. Do not copy the old application's data or stored credentials.
+4. On first launch choose the remote option, not Local, Install, or Repair.
+   Set your independently supplied, approved remote endpoint as the primary
+   connection and sign in through the built-in flow. Use trusted HTTPS or an
+   approved private transport; do not expose the gateway to the Internet.
+   If Light selects an existing local installation instead of offering a
+   remote choice, quit. Do not start or repair a local gateway. Configure the
+   approved remote as primary before retrying on that machine.
+5. In Settings > Your computer confirm "Execution on this computer" is Off.
+   In About verify the Desktop and backend versions and the Light runtime.
+   Confirm a remote reply, then quit and relaunch to confirm reconnect. If the
+   remote is unreachable, stop and fix the remote connection, not Local Setup.
+
+With a configured valid remote, pinned v1.0.0 does not silently fall back to
+local Agent execution when the remote is unreachable. Without that remote,
+stock Light can discover a local runtime or offer to install one. Payload
+absence is not a machine-enforced remote-only policy. No local setup is
+required for the remote flow; use of an existing local runtime is outside
+this distribution's supported setup. Local computer execution is separate
+from the Agent payload; keep it Off.
+
+Updates and rollback: this unpacked build uses external updates. Do not use a
+backend update button to replace the Windows client. Qualify a new Light ZIP,
+verify its checksum, then extract it alongside this version. Quit the current
+client before switching binaries. Start the previous accepted executable if
+needed. Keep the old app and its data intact; do not run binaries side by side
+on the same Light settings or import stored credentials by copying app data.
+
+Upstream license: see LICENSE.upstream.txt. Electron and Chromium notices
+are included with the application. The native test uses only a synthetic
+endpoint. Real sign-in and corporate application acceptance are separate.

@@ -1,0 +1,102 @@
+name: Windows x64 Desktop Light
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Exact official stable release tag (vX.Y.Z)'
+        type: string
+        required: true
+        default: v1.0.0
+      upstream_commit:
+        description: 'Exact lowercase 40-character peeled official commit'
+        type: string
+        required: true
+        default: 2e0157dd930767521e3f9ed1a7f61a7b59a0576d
+  # One initial dispatch via authenticated Git push. Future releases use the form.
+  push:
+    branches: [main]
+    paths: ['.github/bootstrap-v1.0.0']
+
+permissions: {}
+concurrency:
+  group: windows-x64-light-release
+  cancel-in-progress: false
+
+env:
+  RELEASE_TAG: ${{ inputs.release_tag || 'v1.0.0' }}
+  UPSTREAM_COMMIT: ${{ inputs.upstream_commit || '2e0157dd930767521e3f9ed1a7f61a7b59a0576d' }}
+
+jobs:
+  build:
+    if: github.repository == 'joechssn/hermes-desktop-light' && github.event.repository.private == false && github.event.repository.fork == false && github.ref == 'refs/heads/main'
+    runs-on: windows-2025
+    timeout-minutes: 55
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12.12'
+      - name: Build official Light target
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # Use a short isolated path to keep native tool lengths under MAX_PATH.
+          $source = Join-Path ([IO.Path]::GetPathRoot($env:RUNNER_TEMP)) "hl-$env:GITHUB_RUN_ID"
+          "LIGHT_SOURCE=$source" >> $env:GITHUB_ENV
+          python scripts/light-build.py build $source $env:RELEASE_TAG $env:UPSTREAM_COMMIT
+      - name: Verify payload, Windows remote operation and signing status
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = python scripts/light-build.py validate $env:LIGHT_SOURCE $env:RELEASE_TAG $env:UPSTREAM_COMMIT
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $receipt = Join-Path $env:RUNNER_TEMP 'light-native-acceptance.json'
+          python scripts/smoke-light.py "$exe" "$receipt"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python scripts/light-build.py package $env:LIGHT_SOURCE $env:RELEASE_TAG $env:UPSTREAM_COMMIT --out dist --smoke "$receipt" --doc INSTALL.txt
+      - name: Upload accepted portable ZIP and metadata
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: windows-x64-light-verified
+          path: dist/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          name: windows-x64-light-verified
+          path: verified
+      - name: Publish verified assets; never overwrite a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && "$UPSTREAM_COMMIT" =~ ^[a-f0-9]{40}$ ]]
+          cd verified
+          zip="Hermes-Desktop-Light-${RELEASE_TAG}-windows-x64.zip"
+          sha256sum --check --strict "$zip.sha256"
+          jq -e --arg tag "$RELEASE_TAG" --arg sha "$UPSTREAM_COMMIT" --arg filename "$zip" \
+            '.tag == $tag and .commit == $sha and .filename == $filename and .native_acceptance.result == "pass" and .executable_authenticode == "NotSigned"' build-manifest.json
+          tag="light-${RELEASE_TAG}-windows-x64"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo 'Release already exists; refusing replacement.' >&2
+            exit 1
+          fi
+          gh release create "$tag" "$zip" "$zip.sha256" build-manifest.json \
+            --target "$GITHUB_SHA" --title "Hermes Desktop Light ${RELEASE_TAG} — Windows x64" \
+            --notes "Unsigned, independent portable build of the official Hermes Desktop Light target; not a Nous Research distribution. Upstream: https://github.com/NousResearch/hermes-agent/commit/$UPSTREAM_COMMIT. Build and native synthetic acceptance: https://github.com/$GH_REPO/actions/runs/$GITHUB_RUN_ID. Review the checksum, manifest and corporate application policy before running."
+          gh release view "$tag" --json url,assets --jq '{url,assets:[.assets[]|{name,size,url}]}'

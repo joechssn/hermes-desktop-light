@@ -1,0 +1,12 @@
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+__pycache__/
+/dist/
+/upstream/
+*.zip
+*.msix
+*.msixbundle
+*.log

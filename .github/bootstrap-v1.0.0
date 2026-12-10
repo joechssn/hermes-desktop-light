@@ -1,0 +1,4 @@
+Initial owner-authorized Windows x64 build.
+Official stable target: v1.0.0
+Upstream peeled commit: 2e0157dd930767521e3f9ed1a7f61a7b59a0576d
+Use manual workflow dispatch for future releases; do not edit this marker to rerun.
