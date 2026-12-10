@@ -2,7 +2,9 @@
 
 This repository independently packages the [official Hermes Desktop Light build target](https://github.com/NousResearch/hermes-agent/blob/v1.0.0/apps/desktop/BUILDING.md). It is a distribution pipeline, not a source fork or an official Nous Research release. The Windows executable and ZIP are unsigned. Use only where your organization's application policy permits; do not bypass application controls or install certificates.
 
-See [Releases](https://github.com/joechssn/hermes-desktop-light/releases) for accepted packages and [INSTALL.txt](INSTALL.txt) for installation, configuration, checksum verification, known startup limitations and rollback. The initial target is `v1.0.0` at upstream commit `2e0157dd930767521e3f9ed1a7f61a7b59a0576d`.
+See [Releases](https://github.com/joechssn/hermes-desktop-light/releases) for accepted packages and [INSTALL.txt](INSTALL.txt) for installation, configuration, checksum verification, known startup limitations and rollback. The initial target is `v1.0.0` at upstream commit `2e0157dd930767521e3f9ed1a7b59a0576d`.
+
+**For the published v1.0.0 ZIP, follow the current [INSTALL.txt](INSTALL.txt) rather than the enclosed README when keeping an older Desktop installation.** The current instructions explicitly isolate user data because the packed app still reports the product name `Hermes`. Neither the source nor the published ZIP has been modified to force remote-only startup. A small upstream improvement would make the Light runtime refuse local discovery, startup and bootstrap while keeping remote configuration available.
 
 ## Build a future stable release
 

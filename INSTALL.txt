@@ -11,8 +11,17 @@ Do not remove Windows security metadata or bypass security controls.
 2. In Command Prompt, run: certutil -hashfile "PATH-TO-ZIP" SHA256
    Compare the full printed digest to the .sha256 file. Do not run a mismatch.
 3. Extract the whole ZIP to its own versioned directory. Keep your existing
-   installation and its user data. Launch "Hermes Light.exe" from the new
-   directory. Do not copy the old application's data or stored credentials.
+   installation and its user data. For v1.0.0, separate the settings too:
+   the packaged name is HermesLight but its productName is still Hermes.
+   Quit the existing app, open a fresh ordinary Command Prompt and run:
+
+   set "HERMES_DESKTOP_USER_DATA_DIR=%LOCALAPPDATA%\HermesLightPortable\desktop"
+   set "HERMES_HOME=%LOCALAPPDATA%\HermesLightPortable\hermes-home"
+   start "" "C:\path\to\extracted\Hermes Light.exe"
+
+   Replace the EXE path and use these same session-only settings on every
+   Light launch. Do not use setx or copy old application data/credentials.
+   If policy blocks Command Prompt or the executable, stop and ask IT.
 4. On first launch choose the remote option, not Local, Install, or Repair.
    Set your independently supplied, approved remote endpoint as the primary
    connection and sign in through the built-in flow. Use trusted HTTPS or an
@@ -32,6 +41,18 @@ absence is not a machine-enforced remote-only policy. No local setup is
 required for the remote flow; use of an existing local runtime is outside
 this distribution's supported setup. Local computer execution is separate
 from the Agent payload; keep it Off.
+
+If an existing local Agent must not start even once, do not begin with an
+unconfigured Light launch. Use the isolated directory above and establish an
+approved remote profile first. The pinned version reads connection.json from
+its Electron user-data directory; a minimal credential-free remote seed is:
+
+  {"mode":"remote","profiles":{},"remote":{"url":"https://gateway.example.invalid"}}
+
+Replace the example with your approved remote URL. Save as UTF-8 JSON with
+no credentials. Then sign in via the app's normal remote settings. If that
+workflow is not approved or authentication fails, stop; never select Local.
+This is pinned-version configuration, not an enforcement switch.
 
 Updates and rollback: this unpacked build uses external updates. Do not use a
 backend update button to replace the Windows client. Qualify a new Light ZIP,
