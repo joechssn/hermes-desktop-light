@@ -16,7 +16,7 @@ on:
   # One initial dispatch via authenticated Git push. Future releases use the form.
   push:
     branches: [main]
-    paths: ['.github/bootstrap-v1.0.0']
+    paths: ['.github/bootstrap-v1.0.0', '.github/bootstrap-v1.0.0-retry-1']
 
 permissions: {}
 concurrency:
@@ -40,7 +40,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
-          python-version: '3.12.12'
+          python-version: '3.12.10'
       - name: Build official Light target
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'

@@ -1,0 +1,2 @@
+Retry HERMES-05 after Windows setup-python reported 3.12.12 unavailable.
+Target and smoke/publish gates are unchanged; use Windows x64 Python 3.12.10.
